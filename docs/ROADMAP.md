@@ -24,6 +24,39 @@ Product description is in [BRIEF.md](BRIEF.md). Each phase ends in something usa
 - Combo-level diagnosis needs volume: letters are solid after roughly 10 minutes, common pairs after about an hour, triples after several hours. The app shows confidence so early guesses are labelled as guesses.
 - Browser data is tied to one address; the dev server uses a fixed port and backup ships in Phase 2.
 
+## Running on the NAS
+
+Set up 2026-12-01 on the QNAP TS-h1887XU-RP (QuTS hero, Container Station 2.6.8). The trainer runs there in a container, so it can be used and tested without the Mac.
+
+**Address.** `http://100.76.196.91:5173` from any device signed in to the same Tailscale account. Use the number, not the name `typing-trainer-nas`: the dev server refuses host names it does not know. The same port is also open on the NAS's own local network. Nothing is forwarded from the internet.
+
+**What is there.** One Container Station application, `typingtrainerdev`, with two containers:
+
+- `typing-trainer-dev` (image `node:22`) holds its own clone at `/work/typing-trainer` and runs `npx vite --host` on port 5173 when it starts. On the share the clone is `Heatwave/WILL/nas-dev/typing-trainer`.
+- `typing-trainer-tailscale` shares the first container's network and puts port 5173 on Tailscale. Its sign-in is kept in a Docker volume, so it is asked for once only.
+
+The Mac's folder (`Heatwave/WILL/claude projects/typing practice`) is mounted read-only at `/src-ro` and is never written to. The clone is separate because `node_modules` holds programs built for one operating system; a Linux install into the Mac's folder would break the Mac's copy. For the same reason, do not run `npm install` in `nas-dev` from the Mac.
+
+**Start and stop.** Open the NAS desktop (myQNAPcloud works), then Container Station → Overview. On the `typingtrainerdev` row, the square button stops both containers and the arrow starts them. Starting is all it takes: the dev server comes up by itself within a few seconds. Both containers also restart with the NAS unless they were stopped by hand. Stop and start the application as a whole, not one container, because the Tailscale container depends on the other one's network.
+
+**Pull and push.** The clone's `origin` is `git@github.com:wxlliam/typing-trainer.git`. It signs in with a deploy key that lives in the container's `roothome` volume and has write access to this one repository. In a terminal inside `typing-trainer-dev` (Container Station → the container → Terminal → `/bin/bash`):
+
+```bash
+cd /work/typing-trainer
+git pull --ff-only
+npm ci            # only when package.json or the lock file changed
+npx vitest run    # 252 tests at the time of setup
+git push
+```
+
+Use `npm ci`, not `npm install`: on Linux `npm install` rewrites `package-lock.json`.
+
+Known limit: through the myQNAPcloud relay the Container Station terminal shows a prompt but takes no typing. It was not tried from the NAS's local network. During setup, commands were run by editing the application (pencil button) and putting them in the container's start command, then reading the container's log.
+
+**Typing history.** History lives in the browser, per address, so `localhost:5173` on the Mac and the NAS address each have their own. To move it: on the old address open Stats → Export backup and save the file; on the new address open Stats → Import backup and choose it. For experiments use `http://100.76.196.91:5173/?db=sandbox`, which keeps a separate set of data.
+
+**If the address stops working.** Check that Tailscale is on for the device you are using, and that both containers are running. The Tailscale sign-in for the container expires on 2027-05-30 unless key expiry is turned off for `typing-trainer-nas` in the Tailscale admin page; after that, the container's log shows a new sign-in link.
+
 ## Phase 0 results (2026-11-30)
 
 **Brain spike — kept.** `src/core/` holds the fake typist, the weakness model and 10 passing tests. `npm run sim:report` prints the table below (average of 10 pretend typists, planted pairs found in the model's top 15).
