@@ -33,11 +33,11 @@ Set up 2026-12-01 on the QNAP TS-h1887XU-RP (QuTS hero, Container Station 2.6.8)
 **What is there.** One Container Station application, `typingtrainerdev`, with two containers:
 
 - `typing-trainer-dev` (image `node:22`) holds its own clone at `/work/typing-trainer` and runs `npx vite --host` on port 5173 when it starts. On the share the clone is `Heatwave/WILL/nas-dev/typing-trainer`.
-- `typing-trainer-tailscale` shares the first container's network and puts port 5173 on Tailscale. Its sign-in is kept in a Docker volume, so it is asked for once only.
+- `typing-trainer-tailscale` owns the network and port 5173, and puts that port on Tailscale. The dev container joins its network. Its sign-in is kept in a Docker volume, so it is asked for once only.
 
 The Mac's folder (`Heatwave/WILL/claude projects/typing practice`) is mounted read-only at `/src-ro` and is never written to. The clone is separate because `node_modules` holds programs built for one operating system; a Linux install into the Mac's folder would break the Mac's copy. For the same reason, do not run `npm install` in `nas-dev` from the Mac.
 
-**Start and stop.** Open the NAS desktop (myQNAPcloud works), then Container Station → Overview. On the `typingtrainerdev` row, the square button stops both containers and the arrow starts them. Starting is all it takes: the dev server comes up by itself within a few seconds. Both containers also restart with the NAS unless they were stopped by hand. Stop and start the application as a whole, not one container, because the Tailscale container depends on the other one's network.
+**Start and stop.** Open the NAS desktop (myQNAPcloud works), then Container Station → Overview. On the `typingtrainerdev` row, the square button stops both containers and the arrow starts them. Starting is all it takes: the dev server comes up by itself within a few seconds. Both containers also restart with the NAS unless they were stopped by hand. Stop and start the application as a whole, not one container, because the dev container depends on the Tailscale container's network. Editing the dev container's start command is safe. If the Tailscale container is ever replaced, the dev container must be replaced too: stop the application, then apply the edit again.
 
 **Pull and push.** The clone's `origin` is `git@github.com:wxlliam/typing-trainer.git`. It signs in with a deploy key that lives in the container's `roothome` volume and has write access to this one repository. In a terminal inside `typing-trainer-dev` (Container Station → the container → Terminal → `/bin/bash`):
 
@@ -55,7 +55,7 @@ Known limit: through the myQNAPcloud relay the Container Station terminal shows 
 
 **Typing history.** History lives in the browser, per address, so `localhost:5173` on the Mac and the NAS address each have their own. To move it: on the old address open Stats → Export backup and save the file; on the new address open Stats → Import backup and choose it. For experiments use `http://100.76.196.91:5173/?db=sandbox`, which keeps a separate set of data.
 
-**If the address stops working.** Check that Tailscale is on for the device you are using, and that both containers are running. The Tailscale sign-in for the container expires on 2027-05-30 unless key expiry is turned off for `typing-trainer-nas` in the Tailscale admin page; after that, the container's log shows a new sign-in link.
+**If the address stops working.** Check that Tailscale is on for the device you are using, and that both containers are running. If both show as running but nothing answers, one of them was replaced without the other: stop the application, then open it with the pencil button and click Apply. The Tailscale sign-in for the container expires on 2027-05-30 unless key expiry is turned off for `typing-trainer-nas` in the Tailscale admin page; after that, the container's log shows a new sign-in link.
 
 ## Phase 0 results (2026-11-30)
 
