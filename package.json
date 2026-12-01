@@ -1,0 +1,25 @@
+{
+  "name": "typing-practice",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "sim:report": "node tools/sim-report.ts",
+    "lexicon": "node tools/build-lexicon.ts data/norvig/count_1w.txt"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "fake-indexeddb": "^6.2.8",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "dexie": "^4.4.7",
+    "pixi.js": "^8.23.0"
+  }
+}

@@ -1,0 +1,5 @@
+node_modules
+dist
+.DS_Store
+# raw downloads (see tools/build-lexicon.ts for the source)
+data

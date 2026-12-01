@@ -1,0 +1,279 @@
+:root {
+  --bg: #06070c;
+  --ink: #eef0f8;
+  --dim: rgb(170 178 204 / 0.42);
+  --faint: rgb(170 178 204 / 0.16);
+  --miss: #ff6b5e;
+  --hue: 205;
+  --accent: hsl(var(--hue) 92% 72%);
+  --fs: 28px;
+  --line: 48px;
+  --chw: 17px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  -webkit-font-smoothing: antialiased;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+#stage canvas {
+  display: block;
+}
+
+/* ---- top bar ---- */
+
+#hud {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px 30px;
+}
+
+.stats {
+  display: flex;
+  gap: 34px;
+}
+
+.stat {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.num {
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  min-width: 2ch;
+  text-align: right;
+}
+
+.lbl {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.tool {
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+
+button.tool {
+  padding: 7px 12px;
+  border: 1px solid var(--faint);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+button.tool:hover {
+  color: var(--ink);
+}
+
+button.tool:active {
+  transform: scale(0.97);
+}
+
+label.tool {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+input[type='range'] {
+  width: 110px;
+  accent-color: var(--ink);
+}
+
+/* ---- the reading band ---- */
+
+#band {
+  position: fixed;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  height: calc(var(--line) * 3);
+}
+
+#rows {
+  position: absolute;
+  inset: 0;
+}
+
+.row {
+  position: absolute;
+  left: 0;
+  height: var(--line);
+  line-height: var(--line);
+  font-size: var(--fs);
+  white-space: pre;
+}
+
+.row[data-r='0'] {
+  top: 0;
+  opacity: 0.3;
+}
+
+.row[data-r='1'] {
+  top: var(--line);
+}
+
+.row[data-r='2'] {
+  top: calc(var(--line) * 2);
+  opacity: 0.55;
+}
+
+/* Every character sits in a cell of exactly the same width, so the caret
+   position is plain arithmetic and never needs to be measured. */
+.c {
+  display: inline-block;
+  width: var(--chw);
+  text-align: center;
+  color: var(--dim);
+}
+
+.c.ok {
+  color: var(--ink);
+}
+
+.c.bad {
+  color: var(--miss);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+#caret,
+#ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2.5px;
+  height: calc(var(--fs) * 1.25);
+  border-radius: 2px;
+  will-change: transform;
+}
+
+#caret {
+  background: var(--accent);
+  box-shadow: 0 0 14px hsl(var(--hue) 92% 72% / 0.75);
+}
+
+#ghost {
+  background: rgb(170 178 204 / 0.45);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+#hint {
+  position: fixed;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+  transition: opacity 300ms ease-out;
+}
+
+/* ---- keyboard ---- */
+
+#kbd {
+  position: fixed;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.key rect {
+  fill: rgb(170 178 204 / 0.045);
+  stroke: rgb(170 178 204 / 0.1);
+  stroke-width: 1;
+  transition:
+    fill 420ms cubic-bezier(0.23, 1, 0.32, 1),
+    stroke 420ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.key text {
+  fill: var(--dim);
+  font-size: 13px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  text-transform: uppercase;
+  transition: fill 420ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Lighting up is instant; fading out is slow. */
+.key.down rect {
+  fill: hsl(var(--hue) 92% 68% / 0.9);
+  stroke: hsl(var(--hue) 92% 80%);
+  transition: none;
+}
+
+.key.down text {
+  fill: var(--bg);
+  transition: none;
+}
+
+.key.down.miss rect {
+  fill: var(--miss);
+  stroke: var(--miss);
+}
+
+.key.next rect {
+  stroke: hsl(var(--hue) 92% 76% / 0.85);
+}
+
+.key.next text {
+  fill: var(--ink);
+}
+
+#perf {
+  position: fixed;
+  z-index: 2;
+  right: 30px;
+  bottom: 18px;
+  margin: 0;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: right;
+  color: var(--dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .key rect,
+  .key text {
+    transition-duration: 120ms;
+  }
+}

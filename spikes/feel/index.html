@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Feel spike (throwaway)</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="stage" aria-hidden="true"></div>
+
+    <header id="hud">
+      <div class="stats">
+        <div class="stat"><span id="wpm" class="num">0</span><span class="lbl">wpm</span></div>
+        <div class="stat"><span id="acc" class="num">100</span><span class="lbl">% accuracy</span></div>
+        <div class="stat"><span id="even" class="num">--</span><span class="lbl">% rhythm</span></div>
+        <div class="stat"><span id="gap" class="num">--</span><span class="lbl">vs clone</span></div>
+      </div>
+      <div class="tools">
+        <label class="tool">effects <input id="intensity" type="range" min="0" max="1" step="0.05" value="0.8" /></label>
+        <button id="sound" class="tool" type="button" aria-pressed="true">sound on</button>
+      </div>
+    </header>
+
+    <main id="band">
+      <div id="rows"></div>
+      <div id="ghost"></div>
+      <div id="caret"></div>
+    </main>
+
+    <p id="hint">Type to start. Tab restarts.</p>
+    <footer id="kbd"></footer>
+    <pre id="perf"></pre>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

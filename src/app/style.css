@@ -1,0 +1,1026 @@
+/* One grey family (cool), one accent, one radius (8px). */
+:root {
+  --bg: #06070c;
+  --ink: #eef0f8;
+  --dim: rgb(170 178 204 / 0.46);
+  --faint: rgb(170 178 204 / 0.14);
+  --miss: #ff6b5e;
+  --accent: hsl(205 92% 72%);
+  --fs: 28px;
+  --line: 48px;
+  --chw: 17px;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Colour of the stage: 205 (blue) when slow for you, round to 45 (gold) when fast. Set from the app. */
+  --stage-hue: 205;
+  --live: hsl(var(--stage-hue) 92% 72%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- the stage: one canvas under everything ---- */
+
+#stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+#stage canvas {
+  display: block;
+}
+
+/* ---- top bar ---- */
+
+#hud {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  /* If even the short labels do not fit, the buttons drop to a second row instead of off the edge. */
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 22px 30px;
+  transition: opacity 300ms var(--ease);
+}
+
+#hud.paused .stats {
+  opacity: 0.4;
+}
+
+/* The summary shows the final numbers, so the live ones step aside. */
+#hud.ended .stats {
+  visibility: hidden;
+}
+
+.stats {
+  display: flex;
+  gap: 34px;
+  transition: opacity 300ms var(--ease);
+}
+
+.stat {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.num {
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+  min-width: 2ch;
+  text-align: right;
+}
+
+.lbl {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  #hud {
+    padding: 18px 20px;
+  }
+
+  .num {
+    font-size: 24px;
+  }
+
+  /* Narrow window: labels shorten ("% accuracy" becomes "% acc") so the buttons on the right stay on screen. */
+  .long {
+    display: none;
+  }
+
+  .stats {
+    gap: 14px;
+  }
+
+  #hud .right {
+    gap: 10px;
+    margin-left: auto; /* stays on the right when it wraps to its own row */
+  }
+
+  #stage-panel {
+    right: 20px;
+    max-width: calc(100vw - 40px);
+  }
+
+  /* Three across when narrow (3, 3, then the last two), so no name is cut off. */
+  #stage-panel .seg.voices {
+    grid-template-columns: repeat(3, auto);
+  }
+
+  #stage-panel .seg.voices button:last-child {
+    grid-column: span 2;
+  }
+}
+
+.status {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+
+.status.warn {
+  color: var(--miss);
+}
+
+/* ---- the reading band ---- */
+
+#band {
+  position: fixed;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  height: calc(var(--line) * 3);
+}
+
+#rows {
+  position: absolute;
+  inset: 0;
+}
+
+.row {
+  position: absolute;
+  left: 0;
+  height: var(--line);
+  line-height: var(--line);
+  font-size: var(--fs);
+  white-space: pre;
+}
+
+.row[data-r='0'] {
+  top: 0;
+  opacity: 0.3;
+}
+
+.row[data-r='1'] {
+  top: var(--line);
+}
+
+.row[data-r='2'] {
+  top: calc(var(--line) * 2);
+  opacity: 0.55;
+}
+
+/* Every character sits in a cell of exactly the same width, so the caret
+   position is plain arithmetic and never needs to be measured. */
+.c {
+  display: inline-block;
+  width: var(--chw);
+  text-align: center;
+  color: var(--dim);
+}
+
+.c.ok {
+  color: var(--ink);
+}
+
+.c.bad,
+.c.missed {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+  text-decoration-color: var(--miss);
+}
+
+.c.bad {
+  color: var(--miss);
+}
+
+#caret,
+#clone {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2.5px;
+  height: calc(var(--fs) * 1.25);
+  border-radius: 2px;
+  will-change: transform;
+}
+
+#caret {
+  background: var(--live);
+}
+
+/* With effects on, the caret glows in the stage colour. */
+.fx #caret {
+  box-shadow: 0 0 14px hsl(var(--stage-hue) 92% 72% / 0.7);
+}
+
+/* The clone: a second, grey caret running at one of your own paces. */
+#clone {
+  background: rgb(170 178 204 / 0.45);
+  opacity: 0;
+  transition: opacity 200ms var(--ease);
+}
+
+/* The trail, under the words just typed. Squeezed from its right end to the length wanted. */
+#trail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 280px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: linear-gradient(to right, transparent, var(--live));
+  transform-origin: 100% 50%;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+#trail.miss {
+  background: linear-gradient(to right, transparent, var(--miss));
+}
+
+/* The tether: a hairline from you to the clone. Grey while the clone leads, coloured while you do. */
+#tether {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  background: rgb(170 178 204 / 0.8);
+  transform-origin: 0 0;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+#tether.ahead {
+  background: var(--live);
+}
+
+/* ---- summary ---- */
+
+#summary {
+  position: fixed;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+#summary[hidden] {
+  display: none;
+}
+
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 48px;
+}
+
+.big {
+  font-size: 56px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  justify-content: start;
+  gap: 8px 40px;
+  margin: 0;
+}
+
+.grid dt {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+  margin-bottom: 6px;
+}
+
+.grid dt,
+.grid dd {
+  white-space: nowrap;
+}
+
+.grid dd {
+  margin: 0;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+#summary .next {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+
+@media (max-width: 900px) {
+  .hero {
+    gap: 12px 28px;
+  }
+
+  .big {
+    font-size: 40px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(3, auto);
+    gap: 16px 32px;
+  }
+}
+
+#hint {
+  position: fixed;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+  transition: opacity 300ms var(--ease);
+}
+
+/* ---- keyboard ---- */
+
+#kbd {
+  position: fixed;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.key rect {
+  fill: rgb(170 178 204 / 0.045);
+  stroke: rgb(170 178 204 / 0.1);
+  stroke-width: 1;
+  transition:
+    fill 420ms var(--ease),
+    stroke 420ms var(--ease);
+}
+
+.key .bump {
+  fill: var(--dim);
+  stroke: none;
+}
+
+.key text {
+  fill: var(--dim);
+  font-size: 13px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  text-transform: uppercase;
+  transition: fill 420ms var(--ease);
+}
+
+/* Lighting up is instant; fading out is slow. */
+.key.down rect {
+  fill: hsl(var(--stage-hue) 92% 68% / 0.9);
+  stroke: hsl(var(--stage-hue) 92% 80%);
+  transition: none;
+}
+
+.key.down text {
+  fill: var(--bg);
+  transition: none;
+}
+
+.key.down.miss rect {
+  fill: var(--miss);
+  stroke: var(--miss);
+}
+
+.key.next rect {
+  stroke: hsl(var(--stage-hue) 92% 76% / 0.85);
+}
+
+.key.next text {
+  fill: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .key rect,
+  .key text,
+  #hud,
+  .stats,
+  #hint {
+    transition-duration: 1ms;
+  }
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---- top-right: status and screen switch ---- */
+
+.right {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--faint);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.seg {
+  flex: none;
+}
+
+.seg button {
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  letter-spacing: 0.06em;
+  padding: 7px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+  transition:
+    color 150ms var(--ease),
+    background-color 150ms var(--ease);
+}
+
+.seg button + button {
+  border-left: 1px solid var(--faint);
+}
+
+.seg button:hover {
+  color: var(--ink);
+}
+
+.seg button[aria-pressed='true'] {
+  color: var(--ink);
+  background: rgb(170 178 204 / 0.1);
+}
+
+button:focus-visible,
+.seg button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* ---- control rows above the keyboard ---- */
+
+#controls {
+  position: fixed;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  /* Width and height come from geometry.ts: rows of 40px. */
+  padding-bottom: 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.ctl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 14px;
+  min-width: 0;
+  min-height: 40px;
+}
+
+/* Too narrow for two rows: the slider takes a row of its own. */
+#controls.narrow #aim {
+  flex-wrap: wrap;
+}
+
+#controls.narrow .aim-slider {
+  flex: 1 0 100%;
+  min-height: 40px;
+}
+
+#controls.narrow .range {
+  flex: 1;
+}
+
+#controls.narrow #aim-slider {
+  width: 100%;
+}
+
+.aim-slider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.range {
+  position: relative;
+  display: inline-flex;
+}
+
+/* The small tick marks the middle: natural text. */
+.range.mid::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1px;
+  height: 10px;
+  margin: -5px 0 0 -0.5px;
+  background: var(--dim);
+}
+
+/* --pos (0 to 1) is set from the slider's value; the track is coloured from
+   --origin (the middle, or the left end) out to the thumb. */
+.slider {
+  --pos: 0.5;
+  --origin: 50%;
+  --thumb: calc(7px + var(--pos) * (100% - 14px));
+  --track: linear-gradient(
+    to right,
+    var(--faint) min(var(--thumb), var(--origin)),
+    var(--accent) min(var(--thumb), var(--origin)),
+    var(--accent) max(var(--thumb), var(--origin)),
+    var(--faint) max(var(--thumb), var(--origin))
+  );
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 118px;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 1px;
+  background: var(--track);
+}
+
+.slider::-moz-range-track {
+  height: 2px;
+  border-radius: 1px;
+  background: var(--track);
+}
+
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -6px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 150ms var(--ease);
+}
+
+.slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.slider:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+
+.slider:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.slider:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+#fx-slider,
+#echo-slider {
+  --origin: 0%;
+  width: 150px;
+}
+
+/* ---- effects panel (opens under the top bar) ---- */
+
+#stage-panel {
+  position: fixed;
+  z-index: 4;
+  top: 66px;
+  right: 30px;
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--faint);
+  border-radius: 8px;
+  background: #0d0f17;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+
+.set-row {
+  display: grid;
+  grid-template-columns: 5em auto auto;
+  align-items: center;
+  justify-content: start;
+  gap: 12px;
+}
+
+#fx-value,
+#echo-value {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Eight key sounds do not fit in one row, so they sit in a grid: four and four. */
+.seg.voices {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  grid-column: 2 / -1;
+  gap: 1px;
+  background: var(--faint);
+}
+
+.seg.voices button {
+  border-left: 0;
+  background: #0d0f17;
+}
+
+.seg.voices button[aria-pressed='true'] {
+  background: #1e212c;
+}
+
+
+#stage-panel .fine {
+  margin: 0;
+  max-width: 34ch;
+}
+
+#stage-panel .fine:empty {
+  display: none;
+}
+
+#aim-value {
+  width: 10ch;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The focus buttons do nothing while the slider sits on natural. */
+#aim-focus.idle {
+  opacity: 0.5;
+}
+
+/* Sits at the right; if it runs out of room it loses its last chips, not its label. */
+#aim-note {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  margin-left: auto;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.chip {
+  padding: 3px 8px;
+  border: 1px solid var(--faint);
+  border-radius: 8px;
+  font-size: 14px;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+
+/* Until saved settings have loaded, the first text is not shown: it may be about to change. */
+#band.wait #rows {
+  opacity: 0;
+}
+
+
+/* ---- keyboard heat and pair lines ---- */
+
+.key.heat:not(.down) rect {
+  fill: var(--heat);
+}
+
+.key.heat:not(.down) text {
+  fill: var(--ink);
+}
+
+.arc {
+  fill: none;
+  stroke: var(--ink);
+  stroke-linecap: round;
+}
+
+/* ---- stats screen ---- */
+
+#stats {
+  position: fixed;
+  z-index: 1;
+  inset: 76px 0 0 0;
+  overflow-y: auto;
+}
+
+.stats-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 12px 30px 80px;
+}
+
+#stats h2 {
+  margin: 44px 0 14px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+#stats h3 {
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+
+#stats .pair h2 {
+  margin-top: 0;
+}
+
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 40px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tile .num {
+  text-align: left;
+}
+
+.fine,
+.empty {
+  margin: 12px 0 0;
+  max-width: 70ch;
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  color: var(--dim);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px 56px;
+  margin-top: 44px;
+}
+
+.quad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px 56px;
+  margin-top: 20px;
+}
+
+@media (max-width: 900px) {
+  .pair,
+  .quad {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* charts */
+
+.chart {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart .grid {
+  stroke: var(--faint);
+  stroke-width: 1;
+}
+
+.chart .tick {
+  fill: var(--dim);
+  font-size: 11px;
+}
+
+.chart .end {
+  fill: var(--ink);
+  font-size: 12px;
+}
+
+.chart .line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart .dot {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+
+.chart .bar {
+  fill: var(--accent);
+}
+
+.chart .marker {
+  stroke: var(--ink);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.chart .hit {
+  fill: transparent;
+}
+
+.chart .hit:hover {
+  fill: rgb(170 178 204 / 0.08);
+}
+
+.chart .cell:hover {
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+/* bar lists */
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 15em minmax(40px, 1fr) 9.5em;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.bars.mono .bar-row {
+  grid-template-columns: 3.5em minmax(40px, 1fr) 9.5em;
+}
+
+.bars.mono .bar-label {
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.bars.words .bar-row {
+  grid-template-columns: 8em minmax(40px, 1fr) 9.5em;
+}
+
+.bars.words .bar-label {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.bar-label {
+  color: var(--dim);
+  letter-spacing: 0.02em;
+}
+
+.bar-value {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.track {
+  position: relative;
+  display: block;
+  height: 8px;
+}
+
+.fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+.two-way .track {
+  background: linear-gradient(var(--faint), var(--faint)) center / 1px 100% no-repeat;
+}
+
+.two-way .fill.pos {
+  left: 50%;
+}
+
+.two-way .fill.neg {
+  left: auto;
+  right: 50%;
+  border-radius: 4px 0 0 4px;
+  background: rgb(170 178 204 / 0.5);
+}
+
+.bar-row.guess .fill {
+  opacity: 0.45;
+}
+
+.note {
+  margin-left: 6px;
+  color: var(--dim);
+}
+
+.stats-kbd {
+  margin-top: 16px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+#stats .seg {
+  margin-bottom: 4px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.actions button {
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  padding: 9px 14px;
+  border: 1px solid var(--faint);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 150ms var(--ease);
+}
+
+.actions button:hover {
+  background: rgb(170 178 204 / 0.08);
+}
+
+.actions button:active {
+  transform: scale(0.97);
+}
+
+.actions .danger {
+  color: var(--miss);
+}
+
+#tip {
+  position: fixed;
+  z-index: 5;
+  left: 0;
+  top: 0;
+  max-width: 320px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #1a1d29;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+}

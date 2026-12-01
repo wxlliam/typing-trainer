@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Typing practice</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/app/style.css" />
+  </head>
+  <body>
+    <div id="stage" aria-hidden="true"></div>
+
+    <header id="hud">
+      <div class="stats">
+        <div class="stat"><span id="wpm" class="num">0</span><span class="lbl">wpm</span></div>
+        <div class="stat"><span id="acc" class="num">100</span><span class="lbl">% acc<span class="long">uracy</span></span></div>
+        <div class="stat"><span id="con" class="num">--</span><span class="lbl">% con<span class="long">sistency</span></span></div>
+        <div class="stat"><span id="time" class="num">0:00</span><span class="lbl long">time</span></div>
+      </div>
+      <div class="right">
+        <div id="status" class="status" role="status"></div>
+        <div class="seg">
+          <button id="stage-btn" type="button" aria-expanded="false" aria-controls="stage-panel">effects</button>
+        </div>
+        <nav class="seg" aria-label="Screens">
+          <button id="nav-practice" type="button" aria-pressed="true">practice</button>
+          <button id="nav-stats" type="button" aria-pressed="false">stats</button>
+        </nav>
+      </div>
+    </header>
+
+    <div id="stage-panel" hidden>
+      <div class="set-row">
+        <span>effects</span>
+        <span class="range"><input id="fx-slider" class="slider" type="range" min="0" max="1" step="0.05" value="0.7" aria-label="How strong the effects are" /></span>
+        <output id="fx-value" for="fx-slider">70%</output>
+      </div>
+      <div class="set-row">
+        <span>sound</span>
+        <div class="seg" role="group" aria-label="Sound">
+          <button type="button" data-sound="on" aria-pressed="true">on</button>
+          <button type="button" data-sound="off" aria-pressed="false">off</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <span>keys</span>
+        <div class="seg voices" role="group" aria-label="The sound each key makes. Click one to hear it.">
+          <button type="button" data-voice="mechanical" aria-pressed="false">mechanical</button>
+          <button type="button" data-voice="poppy" aria-pressed="true">poppy</button>
+          <button type="button" data-voice="clacky" aria-pressed="false">clacky</button>
+          <button type="button" data-voice="melody" aria-pressed="false">melody</button>
+          <button type="button" data-voice="piano" aria-pressed="false">piano</button>
+          <button type="button" data-voice="guitar" aria-pressed="false">guitar</button>
+          <button type="button" data-voice="xylophone" aria-pressed="false">xylophone</button>
+          <button type="button" data-voice="band" aria-pressed="false">band</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <span>echo</span>
+        <span class="range"><input id="echo-slider" class="slider" type="range" min="0" max="1" step="0.05" value="0.2" aria-label="How much room echo the key sounds get" /></span>
+        <output id="echo-value" for="echo-slider">20%</output>
+      </div>
+      <div class="set-row">
+        <span>clone</span>
+        <div class="seg" role="group" aria-label="The pace the clone caret runs at">
+          <button type="button" data-clone="off" aria-pressed="false">off</button>
+          <button type="button" data-clone="average" aria-pressed="true">your average</button>
+          <button type="button" data-clone="best" aria-pressed="false">your best</button>
+        </div>
+      </div>
+      <p id="stage-note" class="fine"></p>
+    </div>
+
+    <main id="band">
+      <div id="rows"></div>
+      <div id="trail"></div>
+      <div id="tether"></div>
+      <div id="clone"></div>
+      <div id="caret"></div>
+    </main>
+
+    <section id="summary" aria-label="Run summary" hidden>
+      <div class="hero">
+        <div class="stat"><span id="s-wpm" class="big">0</span><span class="lbl">wpm</span></div>
+        <div class="stat"><span id="s-acc" class="big">0</span><span class="lbl">% accuracy</span></div>
+        <div class="stat"><span id="s-con" class="big">0</span><span class="lbl">% consistency</span></div>
+      </div>
+      <dl class="grid">
+        <div><dt>raw wpm</dt><dd id="s-raw"></dd></div>
+        <div><dt>fastest word</dt><dd id="s-burst"></dd></div>
+        <div><dt>key overlap</dt><dd id="s-roll"></dd></div>
+        <div><dt>keys per character</dt><dd id="s-kpc"></dd></div>
+        <div><dt>words right</dt><dd id="s-words"></dd></div>
+        <div><dt>typing time</dt><dd id="s-time"></dd></div>
+      </dl>
+      <p id="s-note" class="next"></p>
+      <p class="next">Tab or Enter for a new run.</p>
+    </section>
+
+    <p id="hint"></p>
+    <div id="controls">
+      <div id="aim" class="ctl-row">
+        <div class="aim-slider">
+          <span>easy</span>
+          <span class="range mid">
+            <input id="aim-slider" class="slider" type="range" min="-1" max="1" step="0.05" value="0" aria-label="Aim the text, from easiest for you to your worst" />
+          </span>
+          <span>worst</span>
+          <output id="aim-value" for="aim-slider">natural</output>
+        </div>
+        <div id="aim-focus" class="seg" role="group" aria-label="What the slider aims at">
+          <button type="button" data-aim="letters" aria-pressed="true" data-tip="Aim at single letters you are slow on">letters</button>
+          <button type="button" data-aim="pairs" aria-pressed="true" data-tip="Aim at letter pairs you are slow on or often miss">pairs</button>
+          <button type="button" data-aim="words" aria-pressed="true" data-tip="Aim at whole words that are slower than their letters explain">words</button>
+        </div>
+        <div class="seg" role="group" aria-label="Extra kinds of typing">
+          <button type="button" data-aim="punctuation" aria-pressed="false" data-tip="Mix in punctuation">.,?</button>
+          <button type="button" data-aim="numbers" aria-pressed="false" data-tip="Mix in numbers">123</button>
+          <button type="button" data-aim="capitals" aria-pressed="false" data-tip="Mix in capital letters">Aa</button>
+        </div>
+      </div>
+      <div class="ctl-row">
+        <div id="kbd-mode" class="seg" role="group" aria-label="What the keyboard colours show">
+          <button type="button" data-mode="live" aria-pressed="true">live keys</button>
+          <button type="button" data-mode="slow" aria-pressed="false">slow keys</button>
+          <button type="button" data-mode="miss" aria-pressed="false">missed keys</button>
+        </div>
+        <div id="aim-note" role="status"></div>
+      </div>
+    </div>
+    <footer id="kbd"></footer>
+
+    <section id="stats" aria-label="Statistics" hidden></section>
+    <div id="tip" role="tooltip" hidden></div>
+
+    <script type="module" src="/src/app/main.ts"></script>
+  </body>
+</html>
